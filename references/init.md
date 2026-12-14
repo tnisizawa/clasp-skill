@@ -26,6 +26,8 @@ Q1: クラウド側に既存のGASプロジェクトがあるか？
 
 **手順:**
 
+PowerShell からは同じ内容を `@'...'@ | bash` で標準入力へ渡す（閉じる `'@` は行頭に置く。Git Bash が PATH にある前提）。
+
 ```bash
 # exit / trap の作用範囲を閉じるため、ケースAは一括で実行する
 bash <<'SCRIPT_EOF'
@@ -55,8 +57,19 @@ cleanup() {
   rm -rf "$PULL_DIR"
 }
 trap cleanup EXIT
+# named user 解決（deploy.md「デプロイ系コマンドの named user 解決」と同じ fail-closed 方式）
+CLASP_USER_ARGS=()
+if [ -f .clasp-user ]; then
+  CLASP_USER="$(head -n 1 .clasp-user | tr -d '\r\n' | xargs)"
+  if [ -n "$CLASP_USER" ]; then
+    CLASP_USER_ARGS=(--user "$CLASP_USER")
+  else
+    echo "Error: .clasp-user exists but is empty; refusing to fall back to default account" >&2
+    exit 1
+  fi
+fi
 cp .clasp.json "$PULL_DIR/"
-(cd "$PULL_DIR" && clasp pull)
+(cd "$PULL_DIR" && clasp "${CLASP_USER_ARGS[@]}" pull)
 # rootDir 設定時は appsscript.json がサブディレクトリに配置される場合がある
 PULLED_JSON=$(find "$PULL_DIR" -name appsscript.json | head -n 1)
 [ -n "$PULLED_JSON" ] || { echo "Error: appsscript.json not found after clasp pull" >&2; exit 1; }
@@ -74,22 +87,35 @@ SCRIPT_EOF
 appsscript.json の調整が終わったら、ローカルのコードをクラウドに反映する。
 
 ```bash
-node -e "const{execSync}=require('child_process');try{execSync('clasp push --force',{stdio:'inherit'})}catch(e){process.exit(e.status||1)}"
+CLASP_SKILL_DIR="$HOME/.claude/skills/clasp"
+[ -d "$CLASP_SKILL_DIR" ] || CLASP_SKILL_DIR="$HOME/.codex/skills/clasp"
+# named user は run_clasp_push.py が .clasp.json のあるディレクトリの .clasp-user から解決する（cwd がサブディレクトリでも解決される）
+python "$CLASP_SKILL_DIR/scripts/run_clasp_push.py"
 ```
 
 **Step 3 の代替手段:** `clasp pull` を使わず、SKILL.md の `appsscript.json` テンプレートをそのまま配置してもよい。
 
 ## ケースB: ローカルにコードなし + クラウドに既存プロジェクトあり
 
-クラウドのコードをローカルにダウンロードする。
+クラウドのコードをローカルにダウンロードする。clone先はプロジェクトごとの**専用の空ディレクトリ**にする。`rootDir`を指定しても`.clasp.json`はclone実行時の作業ディレクトリへ作られるため、共有ディレクトリから直接`clasp clone`を実行しない。
 
 ```bash
-# ディレクトリを作成して移動
-mkdir my-gas-project && cd my-gas-project
-
-# クラウドからクローン（.clasp.json + 全ファイルがダウンロードされる）
-clasp clone "スクリプトID"
+# bash / macOS
+CLASP_SKILL_DIR="$HOME/.claude/skills/clasp"
+[ -d "$CLASP_SKILL_DIR" ] || CLASP_SKILL_DIR="$HOME/.codex/skills/clasp"
+python "$CLASP_SKILL_DIR/scripts/safe_clasp_clone.py" \
+  "スクリプトID" "./my-gas-project"
 ```
+
+```powershell
+# PowerShell / Windows
+$ClaspSkillDir = Join-Path $HOME '.claude/skills/clasp'
+if (-not (Test-Path $ClaspSkillDir)) { $ClaspSkillDir = Join-Path $HOME '.codex/skills/clasp' }
+python (Join-Path $ClaspSkillDir 'scripts/safe_clasp_clone.py') `
+  "スクリプトID" ".\my-gas-project"
+```
+
+helperはtargetが非空ならclaspを起動せず停止する。targetを作業ディレクトリとしてcloneし、`.clasp.json`がtarget直下にあることと、`appsscript.json`がtarget配下（`rootDir`配下を含む）にあることを確認する。失敗時は診断のためtargetを残すので、中身を確認・退避してから新しい空targetで再実行する。named userを使う場合は`--user <識別名>`を追加する。
 
 ## ケースC: クラウドにプロジェクトなし + 既存スプレッドシート等に紐づける
 

@@ -8,6 +8,14 @@ GAS の `console.log` / `console.error` の出力を CLI から取得できる�
 2. GCP で **Cloud Logging API** が有効であること
 3. `.clasp.json` に `"projectId"` が設定されていること
 
+## GCP未設定で実行の成否だけを確認する
+
+`clasp logs` がGCP未設定で使えない場合は、既存の `.clasp.json` の `scriptId` に対応する Apps Script の「実行数」画面を読む。入口は `https://script.google.com/home/projects/<scriptId>/executions`。ブラウザ操作は playwright スキルに従う。
+
+対象プロジェクト、関数、実行の種類、開始時刻、状態を照合する。表示時刻のタイムゾーンを確認し、PCのタイムゾーンと異なる可能性も含めてオフセットを記録する。履歴に対象が見つからない場合は成功と推測しない。
+
+これは実行状態の確認であり、Cloud Logging の本文取得を代替するものではない。「完了」だけでメール送信など後続処理の成果まで成功したと断定せず、必要な成果を別途確認する。状態を見るためだけにGCPプロジェクトの紐づけや権限を変更しない。
+
 ## セットアップ手順
 
 ### 1. GCP プロジェクト作成

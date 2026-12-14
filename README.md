@@ -52,6 +52,10 @@ git -C ~/.claude/skills/clasp pull
 - The skill documentation (`SKILL.md` and `references/`) is written in Japanese. Claude Code / Codex understand it natively, so the skill works fine in English-language sessions too. An English translation of the skill entry point is available in [`SKILL.en.md`](SKILL.en.md).
 - This skill makes no network requests of its own — it only drives the `clasp` CLI and Google's official auth flow.
 
+## Contributing
+
+Issues are welcome. This repository is a published copy synced from the author's working skill — see [CONTRIBUTING.md](CONTRIBUTING.md) for how changes are handled.
+
 ## License
 
 MIT License — see [LICENSE](LICENSE).
@@ -106,6 +110,10 @@ clone したら、エージェントにふだんの言葉で話しかけるだ�
 ```bash
 git -C ~/.claude/skills/clasp pull
 ```
+
+## 開発・コントリビュート
+
+Issue は歓迎です。このリポジトリは、作者が使っているスキルから同期した配布用のコピーです。変更の扱いは [CONTRIBUTING.md](CONTRIBUTING.md) を見てください。
 
 ## ライセンス
 
